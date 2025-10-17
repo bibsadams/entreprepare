@@ -371,7 +371,11 @@ class _LineChartPainter extends CustomPainter {
         final x = leftPad + (i/(s.values.length-1))*usableW;
         final norm = (s.values[i]-minV)/range;
         final y = bottomPad + usableH - norm*usableH;
-        if (i==0) path.moveTo(x,y); else path.lineTo(x,y);
+        if (i==0) {
+          path.moveTo(x,y);
+        } else {
+          path.lineTo(x,y);
+        }
       }
       canvas.drawPath(path, paintLine);
     }
@@ -418,7 +422,7 @@ class _WarningsPanel extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom:4),
                 child: Text('• $msg', style: const TextStyle(fontSize: 12)),
               );
-            }).toList(),
+            }),
           ],
         ),
       ),

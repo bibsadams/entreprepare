@@ -10,9 +10,10 @@ class GuideCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-  final String displaySummary = (guide.summary == null || guide.summary!.trim().isEmpty)
-    ? 'No summary available'
-    : guide.summary!;
+    final String displaySummary =
+        (guide.summary == null || guide.summary!.trim().isEmpty)
+        ? 'No summary available'
+        : guide.summary!;
     // Compute a best-effort cover image: explicit cover > YouTube thumbnail > site favicon
     final String? coverCandidate =
         (guide.coverImage != null && guide.coverImage!.isNotEmpty)

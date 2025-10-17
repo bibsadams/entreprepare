@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:convert' as convert;
+import '../../config/endpoints.dart';
 import '../../services/guide_service.dart';
 import '../../models/guide.dart';
 import '../../utils/link_utils.dart';
@@ -58,8 +59,8 @@ class _GuideDetailScreenState extends State<GuideDetailScreen> {
     final gb = g?.bodyMarkdown;
     final validVideo = isValidExternalLink(gv) ? gv : null;
     final validUrl = isValidExternalLink(gu) ? gu : null;
-    final needsPreview = (gb == null || gb.isEmpty) &&
-        validUrl != null && validVideo == null;
+    final needsPreview =
+        (gb == null || gb.isEmpty) && validUrl != null && validVideo == null;
     if (needsPreview) {
       // Try cached preview first (valid for 7 days)
       final cached = await LocalStore.loadLearnPreviewText(
@@ -100,11 +101,17 @@ class _GuideDetailScreenState extends State<GuideDetailScreen> {
 
   Future<String?> _fetchPreview(String url) async {
     if (kIsWeb) {
-      // On web, use the HTTPS function to fetch preview with CORS.
+      final endpoint = getPreviewEndpoint();
+      if (endpoint == null) {
+        return null; // if not configured, skip and use summary
+      }
       try {
-        final u = Uri.parse('https://us-central1-entreprepare-e1d7d.cloudfunctions.net/preview').replace(
-          queryParameters: { 'target': url },
-        );
+        final base = endpoint.endsWith('/preview') || endpoint.contains('?')
+            ? endpoint
+            : endpoint.endsWith('/')
+            ? '${endpoint}preview'
+            : '$endpoint/preview';
+        final u = Uri.parse(base).replace(queryParameters: {'target': url});
         final resp = await http.get(u).timeout(const Duration(seconds: 8));
         if (resp.statusCode == 200) {
           final data = convert.jsonDecode(resp.body);
@@ -122,7 +129,8 @@ class _GuideDetailScreenState extends State<GuideDetailScreen> {
           .get(
             Uri.parse(url),
             headers: {
-              'User-Agent': 'Mozilla/5.0 (Android) AppleWebKit/537.36 '
+              'User-Agent':
+                  'Mozilla/5.0 (Android) AppleWebKit/537.36 '
                   '(KHTML, like Gecko) Chrome Mobile Safari/537.36',
               'Range': 'bytes=0-200000',
             },
@@ -140,9 +148,11 @@ class _GuideDetailScreenState extends State<GuideDetailScreen> {
             .get(
               Uri.parse(url),
               headers: {
-                'User-Agent': 'Mozilla/5.0 (Android) AppleWebKit/537.36 '
+                'User-Agent':
+                    'Mozilla/5.0 (Android) AppleWebKit/537.36 '
                     '(KHTML, like Gecko) Chrome Mobile Safari/537.36',
-                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                'Accept':
+                    'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
               },
             )
             .timeout(const Duration(seconds: 8));
@@ -175,111 +185,122 @@ class _GuideDetailScreenState extends State<GuideDetailScreen> {
 
   // Parsing helpers moved to background isolate function below.
 
-// Runs in a background isolate via `compute` to avoid jank.
-String? _extractPreviewText(String sample) {
-  String _stripHtmlIso(String s) => s.replaceAll(RegExp('<[^>]+>'), ' ');
-  String _normalizeSpacesIso(String s) => s.replaceAll(RegExp(r'\s+'), ' ');
-  String _decodeEntitiesIso(String s) => s
-      .replaceAll('&nbsp;', ' ')
-      .replaceAll('&amp;', '&')
-      .replaceAll('&quot;', '"')
-      .replaceAll('&#39;', "'")
-      .replaceAll('&lt;', '<')
-      .replaceAll('&gt;', '>');
+  // Runs in a background isolate via `compute` to avoid jank.
+  String? _extractPreviewText(String sample) {
+    String stripHtmlIso(String s) => s.replaceAll(RegExp('<[^>]+>'), ' ');
+    String normalizeSpacesIso(String s) => s.replaceAll(RegExp(r'\s+'), ' ');
+    String decodeEntitiesIso(String s) => s
+        .replaceAll('&nbsp;', ' ')
+        .replaceAll('&amp;', '&')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&#39;', "'")
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>');
 
-  String? _extractMetaIso(String html, String attr, String value) {
-    final pattern = RegExp(
-      '<meta[^>]*' + attr + '=["\']' + value + '["\'][^>]*content=["\'](.*?)["\']',
-      caseSensitive: false,
-      dotAll: true,
-    );
-    final altPattern = RegExp(
-      '<meta[^>]*content=["\'](.*?)["\'][^>]*' + attr + '=["\']' + value + '["\']',
-      caseSensitive: false,
-      dotAll: true,
-    );
-    final m = pattern.firstMatch(html) ?? altPattern.firstMatch(html);
-    return m != null ? m.group(1) : null;
-  }
-
-  String? _firstGoodParagraphIso(String html) {
-    final paraRe =
-        RegExp('<p[^>]*>(.*?)</p>', caseSensitive: false, dotAll: true);
-    final matches = paraRe.allMatches(html).toList();
-    bool isEnumeratedStart(String s) {
-      final ls = s.trimLeft();
-      return RegExp(r'^(step|part)\s*\d+[:).\-]\s*', caseSensitive: false)
-              .hasMatch(ls) ||
-          RegExp(r'^\d+\s*[).\-:]\s*').hasMatch(ls);
+    String? extractMetaIso(String html, String attr, String value) {
+      final pattern = RegExp(
+        '<meta[^>]*$attr=["\']$value["\'][^>]*content=["\'](.*?)["\']',
+        caseSensitive: false,
+        dotAll: true,
+      );
+      final altPattern = RegExp(
+        '<meta[^>]*content=["\'](.*?)["\'][^>]*$attr=["\']$value["\']',
+        caseSensitive: false,
+        dotAll: true,
+      );
+      final m = pattern.firstMatch(html) ?? altPattern.firstMatch(html);
+      return m?.group(1);
     }
-    String clean(String raw) =>
-        _normalizeSpacesIso(_decodeEntitiesIso(_stripHtmlIso(raw))).trim();
-    // Prefer first paragraph that looks like a real intro sentence
-    for (final m in matches) {
-      final txt = m.group(1);
-      if (txt == null) continue;
-      final plain = clean(txt);
-      if (plain.isEmpty) continue;
-      if (plain.length < 40) continue; // too short, likely label/byline
-      if (isEnumeratedStart(plain)) continue; // skip list starts like "1.)" or "Step 1"
-      if (plain.toLowerCase().startsWith('by ') ||
-          plain.toLowerCase().startsWith('posted ') ||
-          plain.toLowerCase().contains('cookie') ||
-          plain.toLowerCase().contains('subscribe')) continue;
-      return plain;
-    }
-    // Fallback: first non-empty paragraph
-    for (final m in matches) {
-      final txt = m.group(1);
-      if (txt == null) continue;
-      final plain = clean(txt);
-      if (plain.isNotEmpty) return plain;
-    }
-    return null;
-  }
 
-  
+    String? firstGoodParagraphIso(String html) {
+      final paraRe = RegExp(
+        '<p[^>]*>(.*?)</p>',
+        caseSensitive: false,
+        dotAll: true,
+      );
+      final matches = paraRe.allMatches(html).toList();
+      bool isEnumeratedStart(String s) {
+        final ls = s.trimLeft();
+        return RegExp(
+              r'^(step|part)\s*\d+[:).\-]\s*',
+              caseSensitive: false,
+            ).hasMatch(ls) ||
+            RegExp(r'^\d+\s*[).\-:]\s*').hasMatch(ls);
+      }
 
-  // Try meta tags in order: og:description, twitter:description, name=description
-  final metaOg = _extractMetaIso(sample, 'property', 'og:description');
-  final metaTwitter = _extractMetaIso(sample, 'name', 'twitter:description') ??
-      _extractMetaIso(sample, 'property', 'twitter:description');
-  final metaName = _extractMetaIso(sample, 'name', 'description');
-  var text = metaOg ?? metaTwitter ?? metaName;
-  // If meta missing, try JSON-LD description fields
-  if (text == null) {
-    final ld = RegExp(
-      r'<script[^>]*type\s*=\s*"application/ld\+json"[^>]*>([\s\S]*?)<\/script>',
-      caseSensitive: false,
-    ).firstMatch(sample);
-    if (ld != null) {
-      final json = ld.group(1) ?? '';
-      final descMatch = RegExp(
-        r'"description"\s*:\s*"([\s\S]*?)"',
-      ).firstMatch(json);
-      if (descMatch != null) {
-        text = descMatch.group(1);
+      String clean(String raw) =>
+          normalizeSpacesIso(decodeEntitiesIso(stripHtmlIso(raw))).trim();
+      // Prefer first paragraph that looks like a real intro sentence
+      for (final m in matches) {
+        final txt = m.group(1);
+        if (txt == null) continue;
+        final plain = clean(txt);
+        if (plain.isEmpty) continue;
+        if (plain.length < 40) continue; // too short, likely label/byline
+        if (isEnumeratedStart(plain)) {
+          continue; // skip list starts like "1.)" or "Step 1"
+        }
+        if (plain.toLowerCase().startsWith('by ') ||
+            plain.toLowerCase().startsWith('posted ') ||
+            plain.toLowerCase().contains('cookie') ||
+            plain.toLowerCase().contains('subscribe')) {
+          continue;
+        }
+        return plain;
+      }
+      // Fallback: first non-empty paragraph
+      for (final m in matches) {
+        final txt = m.group(1);
+        if (txt == null) continue;
+        final plain = clean(txt);
+        if (plain.isNotEmpty) return plain;
+      }
+      return null;
+    }
+
+    // Try meta tags in order: og:description, twitter:description, name=description
+    final metaOg = extractMetaIso(sample, 'property', 'og:description');
+    final metaTwitter =
+        extractMetaIso(sample, 'name', 'twitter:description') ??
+        extractMetaIso(sample, 'property', 'twitter:description');
+    final metaName = extractMetaIso(sample, 'name', 'description');
+    var text = metaOg ?? metaTwitter ?? metaName;
+    // If meta missing, try JSON-LD description fields
+    if (text == null) {
+      final ld = RegExp(
+        r'<script[^>]*type\s*=\s*"application/ld\+json"[^>]*>([\s\S]*?)<\/script>',
+        caseSensitive: false,
+      ).firstMatch(sample);
+      if (ld != null) {
+        final json = ld.group(1) ?? '';
+        final descMatch = RegExp(
+          r'"description"\s*:\s*"([\s\S]*?)"',
+        ).firstMatch(json);
+        if (descMatch != null) {
+          text = descMatch.group(1);
+        }
       }
     }
+    // Finally, fallback to first good paragraph in the body
+    text = text ?? firstGoodParagraphIso(sample);
+    if (text == null) return null;
+    text = normalizeSpacesIso(decodeEntitiesIso(stripHtmlIso(text))).trim();
+    if (text.isEmpty) return null;
+    // Keep only a clean first sentence to avoid list items like "1..."
+    int end = text.indexOf(RegExp(r'[.!?]\s'));
+    if (end != -1 && end >= 60) {
+      text = text.substring(0, end + 1);
+    } else if (text.length > 220) {
+      text = '${text.substring(0, 220).trim()}…';
+    }
+    // Remove leftover leading enumeration tokens
+    text = text.replaceFirst(RegExp(r'^\s*\d+\s*[).\-:]\s*'), '');
+    text = text.replaceFirst(
+      RegExp(r'^(step|part)\s*\d+[:).\-]\s*', caseSensitive: false),
+      '',
+    );
+    return text;
   }
-  // Finally, fallback to first good paragraph in the body
-  text = text ?? _firstGoodParagraphIso(sample);
-  if (text == null) return null;
-  text = _normalizeSpacesIso(_decodeEntitiesIso(_stripHtmlIso(text))).trim();
-  if (text.isEmpty) return null;
-  // Keep only a clean first sentence to avoid list items like "1..."
-  int end = text.indexOf(RegExp(r'[.!?]\s'));
-  if (end != -1 && end >= 60) {
-    text = text.substring(0, end + 1);
-  } else if (text.length > 220) {
-    text = text.substring(0, 220).trim() + '…';
-  }
-  // Remove leftover leading enumeration tokens
-  text = text.replaceFirst(RegExp(r'^\s*\d+\s*[).\-:]\s*'), '');
-  text = text.replaceFirst(
-      RegExp(r'^(step|part)\s*\d+[:).\-]\s*', caseSensitive: false), '');
-  return text;
-}
 
   @override
   Widget build(BuildContext context) {
@@ -364,7 +385,11 @@ String? _extractPreviewText(String sample) {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       if (domain.isNotEmpty) ...[
-                        const Icon(Icons.public, size: 14, color: Colors.black54),
+                        const Icon(
+                          Icons.public,
+                          size: 14,
+                          color: Colors.black54,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           domain,
@@ -373,7 +398,11 @@ String? _extractPreviewText(String sample) {
                           style: const TextStyle(color: Colors.black87),
                         ),
                       ],
-                      const Icon(Icons.person_outline, size: 14, color: Colors.black54),
+                      const Icon(
+                        Icons.person_outline,
+                        size: 14,
+                        color: Colors.black54,
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         g.author,
@@ -381,7 +410,11 @@ String? _extractPreviewText(String sample) {
                         softWrap: true,
                         style: const TextStyle(color: Colors.black87),
                       ),
-                      const Icon(Icons.calendar_today, size: 14, color: Colors.black54),
+                      const Icon(
+                        Icons.calendar_today,
+                        size: 14,
+                        color: Colors.black54,
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         _fmtDate(g.createdAt),
@@ -448,10 +481,13 @@ String? _extractPreviewText(String sample) {
                           FutureBuilder<String?>(
                             future: _previewFuture,
                             builder: (context, snap) {
-                              if (snap.connectionState == ConnectionState.waiting) {
+                              if (snap.connectionState ==
+                                  ConnectionState.waiting) {
                                 return const SizedBox();
                               }
-                              final style = Theme.of(context).textTheme.bodyMedium;
+                              final style = Theme.of(
+                                context,
+                              ).textTheme.bodyMedium;
                               final text = (snap.data ?? '').trim();
                               final display = text.isNotEmpty ? text : summary;
                               if (display.isEmpty) return const SizedBox();
@@ -459,11 +495,13 @@ String? _extractPreviewText(String sample) {
                                 text: TextSpan(
                                   style: style,
                                   children: [
-                                    TextSpan(text: display + ' '),
+                                    TextSpan(text: '$display '),
                                     TextSpan(
                                       text: 'Read more',
                                       style: style?.copyWith(
-                                        color: Theme.of(context).colorScheme.primary,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.primary,
                                         decoration: TextDecoration.underline,
                                       ),
                                       recognizer: TapGestureRecognizer()
@@ -471,10 +509,11 @@ String? _extractPreviewText(String sample) {
                                           Navigator.push(
                                             context,
                                             MaterialPageRoute(
-                                              builder: (_) => ReaderWebViewScreen(
-                                                url: validUrl,
-                                                title: g.title,
-                                              ),
+                                              builder: (_) =>
+                                                  ReaderWebViewScreen(
+                                                    url: validUrl,
+                                                    title: g.title,
+                                                  ),
                                             ),
                                           );
                                         },
@@ -485,37 +524,44 @@ String? _extractPreviewText(String sample) {
                             },
                           )
                         else
-                          Builder(builder: (context) {
-                            final style = Theme.of(context).textTheme.bodyMedium;
-                            if (summary.isEmpty) return const SizedBox();
-                            return RichText(
-                              text: TextSpan(
-                                style: style,
-                                children: [
-                                  TextSpan(text: summary + ' '),
-                                  TextSpan(
-                                    text: 'Read more',
-                                    style: style?.copyWith(
-                                      color: Theme.of(context).colorScheme.primary,
-                                      decoration: TextDecoration.underline,
-                                    ),
-                                    recognizer: TapGestureRecognizer()
-                                      ..onTap = () {
-                                        Navigator.push(
+                          Builder(
+                            builder: (context) {
+                              final style = Theme.of(
+                                context,
+                              ).textTheme.bodyMedium;
+                              if (summary.isEmpty) return const SizedBox();
+                              return RichText(
+                                text: TextSpan(
+                                  style: style,
+                                  children: [
+                                    TextSpan(text: '$summary '),
+                                    TextSpan(
+                                      text: 'Read more',
+                                      style: style?.copyWith(
+                                        color: Theme.of(
                                           context,
-                                          MaterialPageRoute(
-                                            builder: (_) => ReaderWebViewScreen(
-                                              url: validUrl,
-                                              title: g.title,
+                                        ).colorScheme.primary,
+                                        decoration: TextDecoration.underline,
+                                      ),
+                                      recognizer: TapGestureRecognizer()
+                                        ..onTap = () {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) =>
+                                                  ReaderWebViewScreen(
+                                                    url: validUrl,
+                                                    title: g.title,
+                                                  ),
                                             ),
-                                          ),
-                                        );
-                                      },
-                                  ),
-                                ],
-                              ),
-                            );
-                          }),
+                                          );
+                                        },
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
                         const SizedBox(height: 12),
                       ],
                     ),

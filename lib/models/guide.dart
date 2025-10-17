@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../utils/link_utils.dart';
 
 class Guide {
   final String id;
@@ -61,9 +62,9 @@ class Guide {
 
   factory Guide.fromMap(String id, Map<String, dynamic> map) {
     final type = (_unwrap(map['type']) ?? '').toString().toLowerCase();
-    final legacyUrl = _unwrap(map['url'])?.toString();
+    final legacyUrl = normalizeExternalUrl(_unwrap(map['url'])?.toString());
     final video =
-        _unwrap(map['videoUrl'])?.toString() ??
+        normalizeExternalUrl(_unwrap(map['videoUrl'])?.toString()) ??
         (type == 'video' ? legacyUrl : null);
 
     return Guide(

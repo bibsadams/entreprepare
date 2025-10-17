@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'firebase_options.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_tabs_page.dart';
@@ -23,7 +24,12 @@ Future<void> checkTokenAndSignOutIfRevoked() async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // Skip Firebase initialization on web when Firebase web options are not configured.
+  // To enable Firebase on web, run the FlutterFire CLI to generate web options
+  // or add the web FirebaseOptions to `lib/firebase_options.dart`.
+  if (!kIsWeb) {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  }
   if (!kAuthDisabled) {
     await checkTokenAndSignOutIfRevoked();
   }
@@ -72,60 +78,63 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     return CurrencyScope(
       notifier: _currencyNotifier,
       child: MaterialApp(
-      title: 'EntrePrepare',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.deepPurple,
-          foregroundColor: Colors.white,
-        ),
-        navigationBarTheme: NavigationBarThemeData(
-          backgroundColor: Colors.deepPurple,
-          indicatorColor: Colors.white.withOpacity(0.18),
-          iconTheme: WidgetStateProperty.resolveWith<IconThemeData>((states) {
-            final selected = states.contains(WidgetState.selected);
-            return IconThemeData(
-              color: selected ? Colors.white : Colors.white70,
-            );
-          }),
-          labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>((states) {
-            final selected = states.contains(WidgetState.selected);
-            return TextStyle(
-              color: selected ? Colors.white : Colors.white70,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-            );
-          }),
-        ),
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
+        title: 'EntrePrepare',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+          appBarTheme: const AppBarTheme(
             backgroundColor: Colors.deepPurple,
             foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+          ),
+          navigationBarTheme: NavigationBarThemeData(
+            backgroundColor: Colors.deepPurple,
+            indicatorColor: Colors.white.withOpacity(0.18),
+            iconTheme: WidgetStateProperty.resolveWith<IconThemeData>((states) {
+              final selected = states.contains(WidgetState.selected);
+              return IconThemeData(
+                color: selected ? Colors.white : Colors.white70,
+              );
+            }),
+            labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>((
+              states,
+            ) {
+              final selected = states.contains(WidgetState.selected);
+              return TextStyle(
+                color: selected ? Colors.white : Colors.white70,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+              );
+            }),
+          ),
+          elevatedButtonTheme: ElevatedButtonThemeData(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.deepPurple,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
             ),
-            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
           ),
         ),
+        // If auth is disabled, skip the StreamBuilder entirely.
+        home: kAuthDisabled
+            ? const MainTabsPage()
+            : StreamBuilder<User?>(
+                stream: FirebaseAuth.instance.authStateChanges(),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Scaffold(
+                      body: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+                  final user = snapshot.data;
+                  if (user == null) return const LoginScreen();
+                  return const MainTabsPage();
+                },
+              ),
       ),
-      // If auth is disabled, skip the StreamBuilder entirely.
-      home: kAuthDisabled
-          ? const MainTabsPage()
-          : StreamBuilder<User?>(
-              stream: FirebaseAuth.instance.authStateChanges(),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Scaffold(
-                    body: Center(child: CircularProgressIndicator()),
-                  );
-                }
-                final user = snapshot.data;
-                if (user == null) return const LoginScreen();
-                return const MainTabsPage();
-              },
-            ),
-    ));
+    );
   }
 }
 

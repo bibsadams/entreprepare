@@ -242,8 +242,9 @@ class Plan {
   Plan withComputedProjection() {
     if (projectedRevenueMonths.isNotEmpty &&
         grossProfitMonths.isNotEmpty &&
-        netProfitMonths.isNotEmpty)
+        netProfitMonths.isNotEmpty) {
       return this;
+    }
     final growth = growthPctMonth.clamp(0, 300); // cap unrealistic
     final List<double> rev = [];
     final List<double> gross = [];

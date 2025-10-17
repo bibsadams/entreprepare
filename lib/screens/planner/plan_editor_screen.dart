@@ -410,7 +410,8 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
     }
   }
 
-  String _fmtCurrency(double v) => formatCurrency(v, CurrencyScope.of(context).currency);
+  String _fmtCurrency(double v) =>
+      formatCurrency(v, CurrencyScope.of(context).currency);
 
   double get _monthlyRevenue {
     final price = double.tryParse(_priceCtl.text) ?? 0.0;
@@ -654,10 +655,11 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
                                           ),
                                         ),
                                         const SizedBox(height: 4),
-                                        ...suggestion.steps.asMap().entries.map(
-                                          (st) => ListTile(
-                                            dense: true,
-                                            contentPadding: EdgeInsets.zero,
+                                        ...suggestion.steps.asMap().entries.map((
+                                          st,
+                                        ) {
+                                          return ExpansionTile(
+                                            tilePadding: EdgeInsets.zero,
                                             leading: CircleAvatar(
                                               radius: 10,
                                               child: Text(
@@ -668,8 +670,110 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
                                               ),
                                             ),
                                             title: Text(st.value),
-                                          ),
-                                        ),
+                                            children: [
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                  left: 40,
+                                                  right: 8,
+                                                  bottom: 8,
+                                                ),
+                                                child: FutureBuilder<MilestoneSuggestion>(
+                                                  future: _aiMilestoneService
+                                                      .generate(st.value),
+                                                  builder: (ctx, snap) {
+                                                    if (snap.connectionState ==
+                                                        ConnectionState
+                                                            .waiting) {
+                                                      return Row(
+                                                        children: const [
+                                                          SizedBox(
+                                                            width: 16,
+                                                            height: 16,
+                                                            child:
+                                                                CircularProgressIndicator(
+                                                                  strokeWidth:
+                                                                      2,
+                                                                ),
+                                                          ),
+                                                          SizedBox(width: 8),
+                                                          Text(
+                                                            'Loading details…',
+                                                          ),
+                                                        ],
+                                                      );
+                                                    }
+                                                    if (snap.hasError) {
+                                                      return Text(
+                                                        'Could not load details. Try again.',
+                                                        style: TextStyle(
+                                                          color: Theme.of(
+                                                            context,
+                                                          ).colorScheme.error,
+                                                        ),
+                                                      );
+                                                    }
+                                                    final detail = snap.data;
+                                                    if (detail == null ||
+                                                        (detail.definition)
+                                                            .trim()
+                                                            .isEmpty) {
+                                                      return const Text(
+                                                        'No extra details available for this step.',
+                                                      );
+                                                    }
+                                                    final subSteps =
+                                                        detail.steps;
+                                                    return Column(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
+                                                      children: [
+                                                        Text(detail.definition),
+                                                        if (subSteps
+                                                            .isNotEmpty) ...[
+                                                          const SizedBox(
+                                                            height: 6,
+                                                          ),
+                                                          const Text(
+                                                            'How to do this:',
+                                                            style: TextStyle(
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600,
+                                                            ),
+                                                          ),
+                                                          const SizedBox(
+                                                            height: 4,
+                                                          ),
+                                                          ...subSteps
+                                                              .take(5)
+                                                              .map(
+                                                                (s) => Row(
+                                                                  crossAxisAlignment:
+                                                                      CrossAxisAlignment
+                                                                          .start,
+                                                                  children: [
+                                                                    const Text(
+                                                                      '• ',
+                                                                    ),
+                                                                    Expanded(
+                                                                      child:
+                                                                          Text(
+                                                                            s,
+                                                                          ),
+                                                                    ),
+                                                                  ],
+                                                                ),
+                                                              ),
+                                                        ],
+                                                      ],
+                                                    );
+                                                  },
+                                                ),
+                                              ),
+                                            ],
+                                          );
+                                        }),
                                         const SizedBox(height: 8),
                                         Row(
                                           children: [

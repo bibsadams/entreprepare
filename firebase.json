@@ -25,4 +25,23 @@
   "firestore": {
     "rules": "firestore.rules"
   }
+  ,
+  "hosting": [
+    {
+      "site": "entreprepare-e1d7d",
+      "public": "build/web",
+      "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+      "rewrites": [
+        { "source": "**", "destination": "/index.html" }
+      ]
+    },
+    {
+      "site": "entreprepare-ai",
+      "public": "build/web",
+      "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+      "rewrites": [
+        { "source": "**", "destination": "/index.html" }
+      ]
+    }
+  ]
 }

@@ -1,5 +1,29 @@
 export default {
   async fetch(request, env) {
+    const url = new URL(request.url);
+    // Preview endpoint for web (CORS enabled)
+    if (url.pathname === '/preview') {
+      if (request.method === 'OPTIONS') return cors(new Response('', { status: 204 }));
+      if (request.method !== 'GET') return cors(json({ error: 'GET only' }, 405));
+      const target = url.searchParams.get('target') || '';
+      try {
+        let u;
+        try { u = new URL(target); } catch { return cors(json({ preview: null })); }
+        const headers = {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123 Safari/537.36',
+          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+        };
+        let resp = await fetch(u.toString(), { headers });
+        if (!resp.ok) return cors(json({ preview: null }));
+        const html = await resp.text();
+        const sample = makeSample(html);
+        const preview = extractPreview(sample);
+        return cors(json({ preview }));
+      } catch (e) {
+        return cors(json({ preview: null }));
+      }
+    }
+
     if (request.method !== 'POST') {
       return new Response('POST only', { status: 405 });
     }
@@ -30,6 +54,77 @@ function json(obj, status=200) {
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
   });
 }
+
+function cors(response) {
+  const h = new Headers(response.headers);
+  h.set('Access-Control-Allow-Origin', '*');
+  h.set('Access-Control-Allow-Methods', 'GET, OPTIONS, POST');
+  h.set('Access-Control-Allow-Headers', 'Content-Type');
+  return new Response(response.body, { status: response.status, headers: h });
+}
+
+function makeSample(html) {
+  const lower = html.toLowerCase();
+  const headEnd = lower.indexOf('</head>');
+  const bodyExtra = 50000;
+  const capNoHead = 150000;
+  if (headEnd >= 0) {
+    const end = Math.min(html.length, headEnd + 7 + bodyExtra);
+    return html.substring(0, end);
+  }
+  return html.substring(0, Math.min(html.length, capNoHead));
+}
+
+function extractPreview(sample) {
+  const meta = extractMeta(sample, 'property', 'og:description')
+    || extractMeta(sample, 'name', 'twitter:description')
+    || extractMeta(sample, 'property', 'twitter:description')
+    || extractMeta(sample, 'name', 'description');
+  let text = meta;
+  if (!text) {
+    const m = sample.match(/<script[^>]*type\s*=\s*"application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/i);
+    if (m && m[1]) {
+      const d = m[1].match(/"description"\s*:\s*"([\s\S]*?)"/);
+      if (d) text = d[1];
+    }
+  }
+  if (!text) {
+    const paras = [...sample.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/ig)].map(x=>x[1]);
+    const clean = (s)=> normalizeSpaces(decode(stripHtml(s))).trim();
+    const isEnum = (s)=> /^(step|part)\s*\d+[:).\-]\s*/i.test(s.trimLeft()) || /^\d+\s*[).\-:]\s*/.test(s.trimLeft());
+    for (const p of paras) {
+      const plain = clean(p);
+      if (!plain || plain.length < 40) continue;
+      if (isEnum(plain)) continue;
+      if (/^(by |posted )/i.test(plain)) continue;
+      if (/cookie|subscribe/i.test(plain)) continue;
+      text = plain; break;
+    }
+    if (!text) {
+      for (const p of paras) { const plain = clean(p); if (plain) { text = plain; break; } }
+    }
+  }
+  if (!text) return null;
+  text = normalizeSpaces(decode(stripHtml(text))).trim();
+  if (!text) return null;
+  const m = text.match(/[.!?]\s/);
+  if (m && m.index >= 60) text = text.substring(0, m.index + 1);
+  else if (text.length > 220) text = text.substring(0, 220).trim() + '…';
+  text = text.replace(/^\s*\d+\s*[).\-:]\s*/, '');
+  text = text.replace(/^(step|part)\s*\d+[:).\-]\s*/i, '');
+  return text;
+}
+
+function extractMeta(html, attr, value) {
+  const re1 = new RegExp('<meta[^>]*' + attr + '=["\']' + value + '["\'][^>]*content=["\'](.*?)["\']', 'is');
+  const re2 = new RegExp('<meta[^>]*content=["\'](.*?)["\'][^>]*' + attr + '=["\']' + value + '["\']', 'is');
+  const m = html.match(re1) || html.match(re2);
+  return m ? m[1] : null;
+}
+
+function stripHtml(s){ return s.replace(/<[^>]+>/g,' '); }
+function normalizeSpaces(s){ return s.replace(/\s+/g,' '); }
+function decode(s){ return s.replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>'); }
 
 async function runModel(env, prompt) {
   // Workers AI binding: env.AI (enable in dashboard)

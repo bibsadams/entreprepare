@@ -64,3 +64,27 @@ Worker attempts to salvage JSON if model returns extra text. Client should still
 
 - Add caching (KV) if you want to reduce repeated cost.
 - Add rate limiting with Durable Objects or Turnstile.
+
+### Quick publish steps (wrangler)
+
+- Install and login:
+
+```powershell
+npm install -g wrangler
+wrangler login
+```
+
+- Add `account_id` to `wrangler.toml` and then publish from repo root:
+
+```powershell
+cd cloudflare_worker
+wrangler publish ./ai_worker.js --name entreprepare-ai-worker
+```
+
+- Test preview route:
+
+```text
+https://entreprepare-ai-worker.YOUR_SUBDOMAIN.workers.dev/preview?url=https%3A%2F%2Fexample.com
+```
+
+Replace the host with the workers.dev domain shown by `wrangler` after publish.

@@ -49,8 +49,7 @@ class _AiDebugScreenState extends State<AiDebugScreen> {
       } else {
         _raw = resp.body;
         _status =
-            'Error ${resp.statusCode}: ' +
-            AiErrorMapper.map('status=${resp.statusCode} body=${resp.body}');
+            'Error ${resp.statusCode}: ${AiErrorMapper.map('status=${resp.statusCode} body=${resp.body}')}';
       }
     } catch (e) {
       sw.stop();
@@ -58,10 +57,11 @@ class _AiDebugScreenState extends State<AiDebugScreen> {
       _status = AiErrorMapper.map(e);
       _raw = e.toString();
     } finally {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _loading = false;
         });
+      }
     }
   }
 
@@ -139,7 +139,7 @@ class _AiDebugScreenState extends State<AiDebugScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceVariant,
+                  color: theme.colorScheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: SingleChildScrollView(

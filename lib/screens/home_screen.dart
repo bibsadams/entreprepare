@@ -195,8 +195,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final tag = 'business-${b.docId ?? b.title}';
 
-  final currency = CurrencyScope.of(context).currency;
-  return InkWell(
+    return InkWell(
       onTap: () {
         Navigator.push(
           context,
@@ -343,7 +342,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         Chip(
                           label: Builder(
-                            builder: (ctx) => Text('Net: ${formatCurrency(p.monthlyNetProfit, CurrencyScope.of(ctx).currency)}'),
+                            builder: (ctx) => Text(
+                              'Net: ${formatCurrency(p.monthlyNetProfit, CurrencyScope.of(ctx).currency)}',
+                            ),
                           ),
                           visualDensity: VisualDensity.compact,
                         ),

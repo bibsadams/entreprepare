@@ -25,12 +25,29 @@ class AiMilestoneService {
       debug: kAiDebugLogging,
     );
   }
+  MilestoneSuggestion _fallback(String title) {
+    final t = title.trim();
+    final safe = t.isEmpty ? 'this milestone' : t;
+    return MilestoneSuggestion(
+      definition: "Practical steps to accomplish '$safe'.",
+      steps: [
+        'Define scope and success criteria for $safe',
+        'Research examples and best practices',
+        'Break down tasks and assign owners',
+        'Prepare tools, content, and required assets',
+        'Execute tasks and track progress',
+        'Review outcomes and iterate',
+        'Mark complete and plan next milestone',
+      ],
+    );
+  }
+
   Future<MilestoneSuggestion> generate(String title) async {
     if (title.trim().isEmpty) {
       return MilestoneSuggestion(definition: '', steps: const []);
     }
     if (!(kAiRemoteEnabled && kAiMilestoneEndpoint.isNotEmpty)) {
-      throw Exception('Remote AI disabled. Configure endpoints and enable.');
+      return _fallback(title);
     }
     try {
       final data = await _client.postType('milestone', {'title': title});
@@ -43,11 +60,20 @@ class AiMilestoneService {
               .toList(),
         );
       }
-      throw Exception('Malformed milestone response');
+      return _fallback(title);
     } on AiApiException catch (e) {
-      throw Exception(
-        'AI milestone failed: ${e.code}${e.message != null ? ': ' + e.message! : ''}',
-      );
+      final code = e.code.toLowerCase();
+      if (code.contains('rate') ||
+          code.contains('429') ||
+          code.contains('model_unavailable') ||
+          code.contains('proxy') ||
+          code.contains('network') ||
+          code.contains('timeout')) {
+        return _fallback(title);
+      }
+      return _fallback(title);
+    } catch (_) {
+      return _fallback(title);
     }
   }
 }

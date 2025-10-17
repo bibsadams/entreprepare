@@ -4,7 +4,7 @@ class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
   static const String _appName = 'Entreprepare';
-  static const String _version = '1.0.0'; // Keep in sync with pubspec.yaml
+  static const String _version = '4.7.8'; // Keep in sync with pubspec.yaml
 
   static const String _aboutText =
       'Entreprepare is designed to help beginners start a business by guiding them toward the right venture based on their lifestyle, preferences, and available resources. Through a series of tailored questions, the app analyzes the user\'s responses and recommends the type of business most suitable for them.';
@@ -280,7 +280,8 @@ class _ContributorsWrap extends StatelessWidget {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
-          backgroundColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.3),
+          backgroundColor: theme.colorScheme.surfaceContainerHighest
+              .withOpacity(0.3),
         );
       }).toList(),
     );

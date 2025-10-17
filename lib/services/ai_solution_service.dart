@@ -1,4 +1,3 @@
-import 'dart:convert';
 import '../services/local_store.dart';
 import '../config/ai_config.dart';
 import 'ai_api_client.dart';
@@ -46,10 +45,14 @@ class AiSolutionService {
     final act = activity.trim();
     final prob = problem.trim();
     final g = goal.trim();
-    if (act.isEmpty || prob.isEmpty) return [];
+    // Always attempt a request; backend now accepts vague text and infers
+    final actSafe = act.isEmpty ? (g.isNotEmpty ? g : 'General business') : act;
+    final probSafe = prob.isEmpty
+        ? (g.isNotEmpty ? g : 'General challenge to solve')
+        : prob;
 
     final key =
-        'act=${act.toLowerCase()}|prob=${prob.toLowerCase()}|goal=${g.toLowerCase()}';
+        'act=${actSafe.toLowerCase()}|prob=${probSafe.toLowerCase()}|goal=${g.toLowerCase()}';
     final cache = await LocalStore.loadProblemSolutionCache();
     if (cache[key] != null) {
       return (cache[key] as List)
@@ -65,7 +68,17 @@ class AiSolutionService {
       throw Exception('Remote AI disabled. Configure endpoints and enable.');
     }
 
-    final list = await _remote(act, prob, g);
+    // ignore: avoid_print
+    if (kAiDebugLogging) {
+      print(
+        '[AiSolutionService] -> activity="$actSafe" problem="$probSafe" goal="$g"',
+      );
+    }
+    final list = await _remote(actSafe, probSafe, g);
+    // ignore: avoid_print
+    if (kAiDebugLogging) {
+      print('[AiSolutionService] <- received ${list.length} items');
+    }
     if (list.isNotEmpty) {
       cache[key] = list.map((s) => s.toMap()).toList();
       if (cache.length > 80) cache.remove(cache.keys.first);
@@ -97,7 +110,7 @@ class AiSolutionService {
       return list;
     } on AiApiException catch (e) {
       throw Exception(
-        'AI solutions failed: ${e.code}${e.message != null ? ': ' + e.message! : ''}',
+        'AI solutions failed: ${e.code}${e.message != null ? ': ${e.message!}' : ''}',
       );
     }
   }

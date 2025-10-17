@@ -1,0 +1,9 @@
+name = "entreprepare-ai-worker"
+main = "./ai_worker.js"
+compatibility_date = "2025-09-17"
+
+# Set your account_id after running `wrangler login` or from your Cloudflare dashboard
+# account_id = "your-account-id"
+
+# Set route or zone if you want to bind to a custom domain.
+# route = "example.com/*"

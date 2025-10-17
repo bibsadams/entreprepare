@@ -35,7 +35,7 @@ class AiIdeaService {
           .toList();
     } on AiApiException catch (e) {
       throw Exception(
-        'AI ideas failed: ${e.code}${e.message != null ? ': ' + e.message! : ''}',
+        'AI ideas failed: ${e.code}${e.message != null ? ': ${e.message!}' : ''}',
       );
     }
   }

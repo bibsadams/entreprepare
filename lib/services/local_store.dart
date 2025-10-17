@@ -132,8 +132,7 @@ class LocalStore {
     return {};
   }
 
-  static Future<void> saveLearnPreviewCache(
-      Map<String, dynamic> cache) async {
+  static Future<void> saveLearnPreviewCache(Map<String, dynamic> cache) async {
     final prefs = await _p;
     await prefs.setString(_learnPreviewCacheKey, jsonEncode(cache));
   }
@@ -151,7 +150,10 @@ class LocalStore {
       final map = Map<String, dynamic>.from(entry);
       v = map['v']?.toString();
       final t = map['t'];
-      if (t is int) ts = t; else if (t is String) ts = int.tryParse(t);
+      if (t is int) {
+        ts = t;
+      } else if (t is String)
+        ts = int.tryParse(t);
     } else if (entry is String) {
       v = entry;
     }
@@ -165,10 +167,7 @@ class LocalStore {
 
   static Future<void> saveLearnPreviewText(String url, String text) async {
     final cache = await loadLearnPreviewCache();
-    cache[url] = {
-      'v': text,
-      't': DateTime.now().millisecondsSinceEpoch,
-    };
+    cache[url] = {'v': text, 't': DateTime.now().millisecondsSinceEpoch};
     await saveLearnPreviewCache(cache);
   }
 }

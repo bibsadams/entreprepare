@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import '../../models/plan.dart';
 import '../../services/plan_service.dart';
-import '../../services/settings_service.dart';
+import '../../services/currency_scope.dart';
 import '../../utils/currency_utils.dart';
 import '../../utils/plan_templates.dart';
 import '../../services/ai_milestone_service.dart';
@@ -18,11 +18,10 @@ class PlanDetailScreen extends StatefulWidget {
 class _PlanDetailScreenState extends State<PlanDetailScreen> {
   late Plan _plan;
   final PlanService _service = PlanService();
-  final SettingsService _settingsSvc = SettingsService();
+  // SettingsService retained for other settings if needed (not used for currency)
   final AiMilestoneService _aiMilestoneService = AiMilestoneService();
   bool _saving = false;
-  String _currency = 'PHP';
-  late final Stream<Settings?> _settingsStream;
+  // currency is provided by CurrencyScope; no local state needed
   final _capitalCtl = TextEditingController();
   final _priceCtl = TextEditingController();
   final _salesCtl = TextEditingController();
@@ -34,12 +33,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
     _capitalCtl.text = _plan.capitalEstimated.toStringAsFixed(0);
     _priceCtl.text = _plan.pricePerUnit.toStringAsFixed(0);
     _salesCtl.text = _plan.estMonthlySales.toString();
-    _loadSettings();
-    _settingsStream = _settingsSvc.watchSettings();
-    _settingsStream.listen((s) {
-      if (!mounted) return;
-      setState(() => _currency = (s?.currency ?? _currency));
-    });
+    // currency handled globally by CurrencyScope
   }
 
   @override
@@ -50,10 +44,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
     super.dispose();
   }
 
-  Future<void> _loadSettings() async {
-    final s = await _settingsSvc.fetchSettings();
-    if (s != null && mounted) setState(() => _currency = s.currency);
-  }
+  // Removed per-currency local loading; CurrencyScope updates are reactive
 
   Future<void> _toggleMilestone(int idx, bool? v) async {
     setState(() => _plan.milestones[idx].done = v ?? false);
@@ -404,7 +395,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
         _plan.estMonthlySales == 0 &&
         _plan.inventory.isEmpty &&
         _plan.milestones.isEmpty;
-    String fmt(double v) => formatCurrency(v, _currency);
+    final currency = CurrencyScope.of(context).currency;
+    String fmt(double v) => formatCurrency(v, currency);
     double monthlyRevenue =
         (double.tryParse(_priceCtl.text) ?? _plan.pricePerUnit) *
         (double.tryParse(_salesCtl.text) ?? _plan.estMonthlySales.toDouble());
