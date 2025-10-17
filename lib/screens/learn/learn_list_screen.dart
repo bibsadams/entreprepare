@@ -100,7 +100,6 @@ class _LearnListScreenState extends State<LearnListScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Learning Hub')),
       body: Column(
         children: <Widget>[
           Padding(

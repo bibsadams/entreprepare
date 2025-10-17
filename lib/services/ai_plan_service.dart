@@ -112,7 +112,7 @@ class AiPlanService {
               .whereType<AiPlanExpenseItem>()
               .toList();
         }
-        return AiGeneratedPlanResult(
+        final base = AiGeneratedPlanResult(
           title: (p['title'] ?? '').toString(),
           summary: (p['summary'] ?? '').toString(),
           pricePerUnit: (pricing['pricePerUnit'] ?? 0).toDouble(),
@@ -143,6 +143,7 @@ class AiPlanService {
                     ) ??
                     1,
         );
+        return _ensureNonNegativeNet(base);
       }
       throw Exception('Malformed AI plan response');
     } on AiApiException catch (e) {
@@ -200,6 +201,61 @@ class AiPlanService {
       );
     }
   }
+}
+
+AiGeneratedPlanResult _ensureNonNegativeNet(AiGeneratedPlanResult p) {
+  // Compute averages and totals
+  final avgUnitCost = p.inventory.isEmpty
+      ? 0.0
+      : p.inventory.map((i) => i.unitCost).fold<double>(0, (s, e) => s + e) /
+            p.inventory.length;
+  final opEx = p.expenses.fold<double>(0.0, (s, e) => s + e.monthlyCost);
+  final units = (p.estMonthlyUnits <= 0) ? 50 : p.estMonthlyUnits;
+
+  // Minimum price to break even: avg unit cost + opEx per unit
+  final requiredPrice = avgUnitCost + (units > 0 ? opEx / units : 0.0);
+  double price = p.pricePerUnit;
+  bool adjusted = false;
+  if (price < requiredPrice) {
+    price = double.parse(requiredPrice.toStringAsFixed(2));
+    adjusted = true;
+  }
+
+  final revenue = price * units;
+  final cogs = avgUnitCost * units;
+  final net = revenue - cogs - opEx;
+  final grossMarginPct = revenue > 0
+      ? ((revenue - cogs) / revenue) * 100.0
+      : 0.0;
+  final operatingMarginPct = revenue > 0 ? (net / revenue) * 100.0 : 0.0;
+  final breakevenMonths = net > 0 && p.capitalRequired > 0
+      ? (p.capitalRequired / net)
+      : 0.0;
+
+  final assumptions = List<String>.from(p.salesAssumptions);
+  if (adjusted) {
+    assumptions.add(
+      'Auto-adjusted to break even: price set to ${price.toStringAsFixed(2)} for ${units} units/mo',
+    );
+  }
+
+  return AiGeneratedPlanResult(
+    title: p.title,
+    summary: p.summary,
+    pricePerUnit: price,
+    capitalRequired: p.capitalRequired,
+    estMonthlyUnits: units,
+    salesAssumptions: assumptions,
+    growthPctMonth: p.growthPctMonth,
+    inventory: p.inventory,
+    expenses: p.expenses,
+    milestones: p.milestones,
+    innovations: p.innovations,
+    grossMarginPct: grossMarginPct,
+    operatingMarginPct: operatingMarginPct,
+    breakevenMonths: breakevenMonths,
+    planVersion: p.planVersion,
+  );
 }
 
 AiGeneratedPlanResult _fallbackFromTemplate({
@@ -265,21 +321,23 @@ AiGeneratedPlanResult _fallbackFromTemplate({
     'Estimated monthly units: $units',
     'Assumed per-unit cost: $perUnitCost',
   ];
-  return AiGeneratedPlanResult(
-    title: title,
-    summary: 'Offline estimate based on templates due to AI rate limits.',
-    pricePerUnit: price,
-    capitalRequired: capital,
-    estMonthlyUnits: units,
-    salesAssumptions: assumptions,
-    growthPctMonth: 5.0,
-    inventory: inv,
-    expenses: expenses,
-    milestones: tmpl.milestones,
-    innovations: const <String>[],
-    grossMarginPct: grossMarginPct,
-    operatingMarginPct: operatingMarginPct,
-    breakevenMonths: breakevenMonths,
-    planVersion: 4,
+  return _ensureNonNegativeNet(
+    AiGeneratedPlanResult(
+      title: title,
+      summary: 'Offline estimate based on templates due to AI rate limits.',
+      pricePerUnit: price,
+      capitalRequired: capital,
+      estMonthlyUnits: units,
+      salesAssumptions: assumptions,
+      growthPctMonth: 5.0,
+      inventory: inv,
+      expenses: expenses,
+      milestones: tmpl.milestones,
+      innovations: const <String>[],
+      grossMarginPct: grossMarginPct,
+      operatingMarginPct: operatingMarginPct,
+      breakevenMonths: breakevenMonths,
+      planVersion: 4,
+    ),
   );
 }

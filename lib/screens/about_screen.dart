@@ -24,12 +24,18 @@ class AboutScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final double topPad = MediaQuery.of(context).padding.top + 16;
+    final double bottomPad = MediaQuery.of(context).padding.bottom + 120;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('About')),
       body: CustomScrollView(
         slivers: [
-          SliverToBoxAdapter(child: _Header(colorScheme: colorScheme)),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.only(top: topPad),
+              child: _Header(colorScheme: colorScheme),
+            ),
+          ),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             sliver: SliverList(
@@ -59,6 +65,8 @@ class AboutScreen extends StatelessWidget {
               ]),
             ),
           ),
+          // Ensure content doesn't hide behind floating bottom tabs
+          SliverToBoxAdapter(child: SizedBox(height: bottomPad)),
         ],
       ),
     );

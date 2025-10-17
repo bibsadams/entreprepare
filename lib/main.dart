@@ -28,7 +28,9 @@ void main() async {
   // To enable Firebase on web, run the FlutterFire CLI to generate web options
   // or add the web FirebaseOptions to `lib/firebase_options.dart`.
   if (!kIsWeb) {
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
   }
   if (!kAuthDisabled) {
     await checkTokenAndSignOutIfRevoked();

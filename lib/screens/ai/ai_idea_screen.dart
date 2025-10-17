@@ -10,6 +10,7 @@ import '../../models/plan.dart';
 import '../../services/ai_plan_service.dart';
 import '../../services/ai_health_service.dart';
 import '../main_tabs_page.dart';
+import '../../widgets/glass_card.dart';
 
 class AiIdeaScreen extends StatefulWidget {
   const AiIdeaScreen({super.key});
@@ -51,6 +52,52 @@ class _AiIdeaScreenState extends State<AiIdeaScreen>
     super.initState();
     _tab = TabController(length: 2, vsync: this);
     _runHealthCheck();
+  }
+
+  Widget _buildSegmentedTabs() {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: AnimatedBuilder(
+        animation: _tab,
+        builder: (context, _) {
+          final idx = _tab.index;
+          return GlassCard(
+            padding: const EdgeInsets.all(4),
+            child: Row(
+              children: [
+                for (var i = 0; i < 2; i++)
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => _tab.animateTo(i),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        curve: Curves.easeOut,
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        decoration: BoxDecoration(
+                          color: idx == i ? cs.primary : Colors.transparent,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          i == 0 ? 'Ideas' : 'Problem Solver',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: idx == i
+                                ? Colors.white
+                                : cs.onSurface.withOpacity(0.8),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -168,7 +215,9 @@ class _AiIdeaScreenState extends State<AiIdeaScreen>
       ).showSnackBar(const SnackBar(content: Text('Plan saved to My Plans')));
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(builder: (_) => const MainTabsPage(initialIndex: 1)),
+        MaterialPageRoute(
+          builder: (_) => MainTabsPage(initialIndex: kAiIdeasEnabled ? 2 : 1),
+        ),
         (route) => false,
       );
     } catch (e) {
@@ -591,10 +640,12 @@ class _AiIdeaScreenState extends State<AiIdeaScreen>
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Plan saved to My Plans')));
-      // Navigate to My Plans tab (index 1), consistent with editor Save behavior
+      // Navigate to My Plans tab (index depends on whether AI Ideas tab is present)
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(builder: (_) => const MainTabsPage(initialIndex: 1)),
+        MaterialPageRoute(
+          builder: (_) => MainTabsPage(initialIndex: kAiIdeasEnabled ? 2 : 1),
+        ),
         (route) => false,
       );
     } catch (e) {
@@ -920,23 +971,36 @@ class _AiIdeaScreenState extends State<AiIdeaScreen>
   }
 
   Widget _buildIdeasTab() {
+    final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: Column(
         children: [
-          TextField(
-            controller: _queryCtl,
-            textInputAction: TextInputAction.search,
-            onSubmitted: (_) => _runIdeas(),
-            decoration: InputDecoration(
-              labelText: 'Search or describe a business idea',
-              suffixIcon: IconButton(
-                icon: const Icon(Icons.search),
-                onPressed: _runIdeas,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
+          // Search input in a glass card
+          GlassCard(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                Icon(Icons.search, color: cs.onSurface.withOpacity(0.6)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _queryCtl,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => _runIdeas(),
+                    decoration: const InputDecoration(
+                      hintText: 'Search or describe a business idea',
+                      border: InputBorder.none,
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Search',
+                  onPressed: _runIdeas,
+                  icon: const Icon(Icons.arrow_forward_rounded),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 12),
@@ -958,23 +1022,62 @@ class _AiIdeaScreenState extends State<AiIdeaScreen>
                       textAlign: TextAlign.center,
                     ),
                   )
-                : ListView.separated(
+                : ListView.builder(
+                    padding: const EdgeInsets.only(bottom: 120),
                     itemCount: _ideas.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
                     itemBuilder: (c, i) {
                       final idea = _ideas[i];
-                      return ListTile(
-                        leading: const Icon(Icons.lightbulb_outline),
-                        title: Text(idea),
-                        subtitle: Text('Suggestion #${i + 1}'),
-                        onTap: () => _openIdeaDetails(idea),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.copy),
-                          onPressed: () {
-                            ScaffoldMessenger.of(c).showSnackBar(
-                              const SnackBar(content: Text('Copied idea')),
-                            );
-                          },
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: GlassCard(
+                          gradient: const LinearGradient(
+                            colors: [Color(0x334682B4), Color(0x1A4682B4)],
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                          ),
+                          onTap: () => _openIdeaDetails(idea),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 14,
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(Icons.lightbulb_outline),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      idea,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Suggestion #${i + 1}',
+                                      style: TextStyle(
+                                        color: cs.onSurface.withOpacity(0.7),
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.copy),
+                                onPressed: () {
+                                  ScaffoldMessenger.of(c).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Copied idea'),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
                         ),
                       );
                     },
@@ -994,91 +1097,92 @@ class _AiIdeaScreenState extends State<AiIdeaScreen>
   }
 
   Widget _buildProblemSolverTab() {
+    final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Card(
-            elevation: 1,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Context',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 140,
-                    child: TextField(
-                      controller: _contextCtl,
-                      maxLines: null,
-                      expands: true,
-                      textAlignVertical: TextAlignVertical.top,
-                      decoration: const InputDecoration(
-                        hintText:
-                            'Describe your business, current challenges, goals, metrics, users...\nYou can paste multiple paragraphs.',
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                        alignLabelWithHint: true,
-                      ),
+          GlassCard(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Context', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 140,
+                  child: TextField(
+                    controller: _contextCtl,
+                    maxLines: null,
+                    expands: true,
+                    textAlignVertical: TextAlignVertical.top,
+                    decoration: const InputDecoration(
+                      hintText:
+                          'Describe your business, current challenges, goals, metrics, users...\nYou can paste multiple paragraphs.',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                      alignLabelWithHint: true,
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: _loadingSolutions ? null : _runSolutions,
-                          icon: const Icon(Icons.auto_awesome),
-                          label: const Text('Generate Strategies'),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: _loadingSolutions ? null : _runSolutions,
+                        icon: const Icon(Icons.auto_awesome),
+                        label: const Text('Generate Strategies'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: cs.primary,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          elevation: 6,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      IconButton(
-                        tooltip: 'Clear',
-                        onPressed: () {
-                          _contextCtl.clear();
-                          setState(() {
-                            _solutions.clear();
-                            _solutionError = '';
-                          });
-                        },
-                        icon: const Icon(Icons.clear_all),
-                      ),
-                    ],
+                    ),
+                    const SizedBox(width: 12),
+                    IconButton(
+                      tooltip: 'Clear',
+                      onPressed: () {
+                        _contextCtl.clear();
+                        setState(() {
+                          _solutions.clear();
+                          _solutionError = '';
+                        });
+                      },
+                      icon: const Icon(Icons.clear_all),
+                    ),
+                  ],
+                ),
+                if (_loadingSolutions)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: LinearProgressIndicator(minHeight: 3),
                   ),
-                  if (_loadingSolutions)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8),
-                      child: LinearProgressIndicator(minHeight: 3),
+                if (_solutionError.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      _solutionError,
+                      style: const TextStyle(color: Colors.red),
                     ),
-                  if (_solutionError.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        _solutionError,
-                        style: const TextStyle(color: Colors.red),
-                      ),
+                  ),
+                if (!_loadingSolutions &&
+                    _solutions.isEmpty &&
+                    _solutionError.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Enter rich context then tap Generate. Examples: traction issues, churn, acquisition goal, launch plan.',
+                      style: TextStyle(fontSize: 12, color: Colors.black54),
                     ),
-                  if (!_loadingSolutions &&
-                      _solutions.isEmpty &&
-                      _solutionError.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8),
-                      child: Text(
-                        'Enter rich context then tap Generate. Examples: traction issues, churn, acquisition goal, launch plan.',
-                        style: TextStyle(fontSize: 12, color: Colors.black54),
-                      ),
-                    ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
           const SizedBox(height: 12),
@@ -1086,67 +1190,84 @@ class _AiIdeaScreenState extends State<AiIdeaScreen>
             child: _solutions.isEmpty
                 ? const Center(child: Text('No strategies yet'))
                 : ListView.builder(
+                    padding: const EdgeInsets.only(bottom: 120),
                     itemCount: _solutions.length,
                     itemBuilder: (c, i) {
                       final s = _solutions[i];
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        child: ExpansionTile(
-                          leading: const Icon(Icons.lightbulb_outline),
-                          title: Text(s.title),
-                          subtitle: Text(s.rationale),
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const SizedBox(height: 8),
-                                  ...s.steps.asMap().entries.map(
-                                    (e) => ListTile(
-                                      dense: true,
-                                      contentPadding: EdgeInsets.zero,
-                                      leading: CircleAvatar(
-                                        radius: 11,
-                                        child: Text(
-                                          '${e.key + 1}',
-                                          style: const TextStyle(fontSize: 11),
-                                        ),
-                                      ),
-                                      title: Text(e.value),
-                                    ),
-                                  ),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    children: [
-                                      OutlinedButton.icon(
-                                        onPressed: () =>
-                                            _openSolutionDetails(s),
-                                        icon: const Icon(Icons.info_outline),
-                                        label: const Text('View details'),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      TextButton.icon(
-                                        onPressed:
-                                            _creatingPlan ||
-                                                (!(_health?.planSupported ??
-                                                        true) &&
-                                                    !_overridePlanLock)
-                                            ? null
-                                            : () => _addSuggestionToPlan(s),
-                                        icon: const Icon(Icons.add_task),
-                                        label: Text(
-                                          _creatingPlan
-                                              ? 'Creating…'
-                                              : 'Add to Plan',
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: GlassCard(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          child: ExpansionTile(
+                            tilePadding: EdgeInsets.zero,
+                            collapsedIconColor: cs.onSurface.withOpacity(0.6),
+                            iconColor: cs.onSurface.withOpacity(0.8),
+                            leading: const Icon(Icons.lightbulb_outline),
+                            title: Text(
+                              s.title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                          ],
+                            subtitle: Text(s.rationale),
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const SizedBox(height: 8),
+                                    ...s.steps.asMap().entries.map(
+                                      (e) => ListTile(
+                                        dense: true,
+                                        contentPadding: EdgeInsets.zero,
+                                        leading: CircleAvatar(
+                                          radius: 11,
+                                          child: Text(
+                                            '${e.key + 1}',
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                        ),
+                                        title: Text(e.value),
+                                      ),
+                                    ),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.end,
+                                      children: [
+                                        OutlinedButton.icon(
+                                          onPressed: () =>
+                                              _openSolutionDetails(s),
+                                          icon: const Icon(Icons.info_outline),
+                                          label: const Text('View details'),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        TextButton.icon(
+                                          onPressed:
+                                              _creatingPlan ||
+                                                  (!(_health?.planSupported ??
+                                                          true) &&
+                                                      !_overridePlanLock)
+                                              ? null
+                                              : () => _addSuggestionToPlan(s),
+                                          icon: const Icon(Icons.add_task),
+                                          label: Text(
+                                            _creatingPlan
+                                                ? 'Creating…'
+                                                : 'Add to Plan',
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       );
                     },
@@ -1163,22 +1284,9 @@ class _AiIdeaScreenState extends State<AiIdeaScreen>
         _ideaErrorCode == 'missing_type' ||
         _solutionErrorCode == 'missing_type';
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('AI Assist'),
-        bottom: TabBar(
-          controller: _tab,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          indicatorColor: Colors.amberAccent,
-          indicatorWeight: 3,
-          tabs: const [
-            Tab(text: 'Ideas'),
-            Tab(text: 'Problem Solver'),
-          ],
-        ),
-      ),
       body: Column(
         children: [
+          SafeArea(bottom: false, child: _buildSegmentedTabs()),
           if (_healthLoading) const LinearProgressIndicator(minHeight: 2),
           if (!_healthLoading &&
               _health != null &&
@@ -1253,11 +1361,7 @@ class _AiIdeaScreenState extends State<AiIdeaScreen>
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Backend AI version: ${_health!.version ?? '?'} (need >=4). Reachable: ${_health!.reachable}. Message: ${_health!.message ?? '-'}${_health!.rawSnippet != null
-                                ? '\nSnippet: ${_health!.rawSnippet}'
-                                : ''}${!_overridePlanLock
-                                ? '\nAdd to Plan disabled until backend updated or FORCE pressed.'
-                                : '\nOverride active: attempting generation anyway.'}',
+                        'Backend AI version: ${_health!.version ?? '?'} (need >=4). Reachable: ${_health!.reachable}. Message: ${_health!.message ?? '-'}${_health!.rawSnippet != null ? '\nSnippet: ${_health!.rawSnippet}' : ''}${!_overridePlanLock ? '\nAdd to Plan disabled until backend updated or FORCE pressed.' : '\nOverride active: attempting generation anyway.'}',
                         style: const TextStyle(fontSize: 12, color: Colors.red),
                       ),
                     ),

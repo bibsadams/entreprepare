@@ -409,6 +409,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
         (double.tryParse(_salesCtl.text) ?? _plan.estMonthlySales.toDouble());
     double monthlyOpEx = _plan.expenses.fold(0.0, (s, e) => s + e.monthlyCost);
     double monthlyNet = monthlyRevenue - monthlyCOGS - monthlyOpEx;
+    final displayNet = monthlyNet < 0 ? 0.0 : monthlyNet;
     return Scaffold(
       appBar: AppBar(
         title: Text(_plan.title),
@@ -536,9 +537,14 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                       Chip(label: Text('Revenue: ${fmt(monthlyRevenue)}')),
                       Chip(label: Text('COGS: ${fmt(monthlyCOGS)}')),
                       Chip(label: Text('OpEx: ${fmt(monthlyOpEx)}')),
-                      Chip(label: Text('Net: ${fmt(monthlyNet)}')),
+                      Chip(label: Text('Net: ${fmt(displayNet)}')),
                     ],
                   ),
+                  if (monthlyNet < 0)
+                    const Text(
+                      'Tip: Your net is negative. Increase price/sales or reduce costs to turn positive.',
+                      style: TextStyle(color: Colors.redAccent),
+                    ),
                   const SizedBox(height: 12),
                   LinearProgressIndicator(value: progress, minHeight: 8),
                   const SizedBox(height: 8),

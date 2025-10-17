@@ -5,6 +5,7 @@ import '../services/currency_scope.dart';
 import '../services/ai_usage_tracker.dart';
 import '../services/ai_api_client.dart';
 import '../config/ai_config.dart';
+import '../widgets/glass_card.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -118,62 +119,78 @@ class _SettingsScreenState extends State<SettingsScreen> {
       // Fallback to first option if saved value is not in the list
       value = currencies.first;
     }
+    final double bottomPad = MediaQuery.of(context).padding.bottom + 120;
+    final double topPad = MediaQuery.of(context).padding.top + 16;
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Currency',
-                          style: TextStyle(fontWeight: FontWeight.bold),
+          : CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(16, topPad, 16, 0),
+                  sliver: SliverList(
+                    delegate: SliverChildListDelegate([
+                      GlassCard(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: const [
+                                Icon(Icons.payments_outlined),
+                                SizedBox(width: 8),
+                                Text(
+                                  'Currency',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            DropdownButtonFormField<String>(
+                              value: value,
+                              items: currencies
+                                  .map(
+                                    (c) => DropdownMenuItem(
+                                      value: c,
+                                      child: Text(c),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (v) =>
+                                  setState(() => _draftCurrency = (v ?? value)),
+                              decoration: const InputDecoration(
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                icon: const Icon(Icons.save),
+                                label: const Text('Save settings'),
+                                onPressed: _save,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 8),
-                        DropdownButtonFormField<String>(
-                          initialValue: value,
-                          items: currencies
-                              .map(
-                                (c) =>
-                                    DropdownMenuItem(value: c, child: Text(c)),
-                              )
-                              .toList(),
-                          onChanged: (v) =>
-                              setState(() => _draftCurrency = (v ?? value)),
-                          decoration: const InputDecoration(
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton.icon(
-                            icon: const Icon(Icons.save),
-                            label: const Text('Save settings'),
-                            onPressed: _save,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 12),
+                      _buildQuotaCardModern(),
+                      SizedBox(height: bottomPad),
+                    ]),
                   ),
                 ),
-                const SizedBox(height: 12),
-                _buildQuotaCard(),
               ],
             ),
     );
   }
 
-  Widget _buildQuotaCard() {
+  Widget _buildQuotaCardModern() {
     final info = AiUsageTracker.last;
     final hasRate = info?.limit != null && info?.remaining != null;
-    String title = 'AI Requests';
     String body;
     if (hasRate) {
       final remaining = info!.remaining!.clamp(0, info.limit!);
@@ -194,47 +211,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
           'We show your remaining AI requests after your first request this session.';
     }
     final tokens = info?.totalTokens;
-    final tokenLine = tokens == null
-        ? ''
-        : ' Last call used ~$tokens tokens.';
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
+    final tokenLine = tokens == null ? '' : ' Last call used ~$tokens tokens.';
+
+    return GlassCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.auto_awesome, size: 20),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'AI Requests',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
                 ),
-                TextButton.icon(
-                  onPressed: _refreshQuota,
-                  icon: const Icon(Icons.refresh, size: 16),
-                  label: const Text('Refresh'),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: _refreshQuota,
+                icon: const Icon(Icons.refresh, size: 16),
+                label: const Text('Refresh'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(body + tokenLine),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              const Icon(Icons.info_outline, size: 16, color: Colors.black45),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'If you hit the limit, try again after it resets.',
+                  style: TextStyle(color: Colors.black54, fontSize: 12),
                 ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(body + tokenLine),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                const Icon(Icons.info_outline, size: 16, color: Colors.black45),
-                const SizedBox(width: 6),
-                const Expanded(
-                  child: Text(
-                    'If you hit the limit, try again after it resets.',
-                    style: TextStyle(color: Colors.black54, fontSize: 12),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

@@ -10,6 +10,7 @@ import '../../utils/plan_templates.dart';
 import '../main_tabs_page.dart';
 import 'plan_detail_screen.dart';
 import '../../services/ai_milestone_service.dart';
+import '../../config/ai_config.dart';
 
 class PlanEditorScreen extends StatefulWidget {
   final Business? business;
@@ -35,6 +36,9 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
   List<ExpenseItem> _expenses = [];
   // currency now from CurrencyScope
   bool _saving = false;
+
+  // Compute the correct tab index for "Plans" depending on whether AI Ideas is enabled.
+  int get _plansTabIndex => kAiIdeasEnabled ? 2 : 1;
 
   @override
   void initState() {
@@ -155,7 +159,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
               Navigator.pushAndRemoveUntil(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => const MainTabsPage(initialIndex: 1),
+                  builder: (_) => MainTabsPage(initialIndex: _plansTabIndex),
                 ),
                 (route) => false,
               );
@@ -195,7 +199,7 @@ class _PlanEditorScreenState extends State<PlanEditorScreen> {
             Navigator.pushAndRemoveUntil(
               context,
               MaterialPageRoute(
-                builder: (_) => const MainTabsPage(initialIndex: 1),
+                builder: (_) => MainTabsPage(initialIndex: _plansTabIndex),
               ),
               (route) => false,
             );

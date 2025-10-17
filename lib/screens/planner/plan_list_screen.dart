@@ -6,6 +6,7 @@ import '../../services/currency_scope.dart';
 import '../../utils/currency_utils.dart';
 import 'plan_detail_screen.dart';
 import 'plan_editor_screen.dart';
+import '../../widgets/glass_card.dart';
 
 class PlanListScreen extends StatefulWidget {
   const PlanListScreen({super.key});
@@ -18,7 +19,7 @@ class _PlanListScreenState extends State<PlanListScreen> {
   List<Plan> _plans = [];
   bool _loading = true;
   // currency now read from CurrencyScope
-  String _query = '';
+  final String _query = '';
   String _sort = 'date'; // 'date' | 'net'
 
   @override
@@ -88,21 +89,9 @@ class _PlanListScreenState extends State<PlanListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Add generous bottom padding so the floating bottom nav and FAB don't hide the last items
+    final double bottomPad = MediaQuery.of(context).padding.bottom + 120;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('My Plans'),
-        elevation: 2,
-        actions: [
-          PopupMenuButton<String>(
-            onSelected: (v) => setState(() => _sort = v),
-            itemBuilder: (c) => const [
-              PopupMenuItem(value: 'date', child: Text('Sort by date')),
-              PopupMenuItem(value: 'net', child: Text('Sort by net profit')),
-            ],
-            icon: const Icon(Icons.sort),
-          ),
-        ],
-      ),
       body: RefreshIndicator(
         onRefresh: _load,
         child: _loading
@@ -111,13 +100,32 @@ class _PlanListScreenState extends State<PlanListScreen> {
             ? ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 children: [
-                  const SizedBox(height: 64),
-                  Center(
-                    child: Icon(
-                      Icons.workspace_premium,
-                      size: 72,
-                      color: Colors.grey.shade300,
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: PopupMenuButton<String>(
+                        onSelected: (v) => setState(() => _sort = v),
+                        itemBuilder: (c) => const [
+                          PopupMenuItem(
+                            value: 'date',
+                            child: Text('Sort by date'),
+                          ),
+                          PopupMenuItem(
+                            value: 'net',
+                            child: Text('Sort by net profit'),
+                          ),
+                        ],
+                        icon: const Icon(Icons.sort),
+                      ),
                     ),
+                  ),
+                  const SizedBox(height: 64),
+                  Icon(
+                    Icons.workspace_premium,
+                    size: 72,
+                    color: Colors.grey.shade300,
                   ),
                   const SizedBox(height: 16),
                   const Center(
@@ -138,132 +146,161 @@ class _PlanListScreenState extends State<PlanListScreen> {
                       onPressed: () async => await _openEditor(),
                     ),
                   ),
+                  SizedBox(height: bottomPad),
                 ],
               )
             : ListView.separated(
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                padding: EdgeInsets.fromLTRB(0, 12, 0, bottomPad),
                 itemCount: _filtered.length + 1,
                 separatorBuilder: (_, __) => const SizedBox(height: 6),
                 itemBuilder: (c, i) {
                   if (i == 0) {
-                    return Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                      child: TextField(
-                        decoration: InputDecoration(
-                          hintText: 'Search plans',
-                          prefixIcon: const Icon(Icons.search),
-                          filled: true,
-                          fillColor: Theme.of(
-                            context,
-                          ).colorScheme.surfaceContainerHighest,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide.none,
-                          ),
-                          contentPadding: const EdgeInsets.symmetric(
-                            vertical: 0,
-                            horizontal: 12,
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 12),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: PopupMenuButton<String>(
+                              onSelected: (v) => setState(() => _sort = v),
+                              itemBuilder: (c) => const [
+                                PopupMenuItem(
+                                  value: 'date',
+                                  child: Text('Sort by date'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'net',
+                                  child: Text('Sort by net profit'),
+                                ),
+                              ],
+                              icon: const Icon(Icons.sort),
+                            ),
                           ),
                         ),
-                        onChanged: (v) => setState(() => _query = v),
-                      ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                          child: GlassCard(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            child: const TextField(
+                              decoration: InputDecoration(
+                                hintText: 'Search plans',
+                                prefixIcon: Icon(Icons.search),
+                                border: InputBorder.none,
+                                contentPadding: EdgeInsets.symmetric(
+                                  vertical: 12,
+                                  horizontal: 8,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     );
                   }
                   final p = _filtered[i - 1];
                   final progress = _progressOf(p);
                   final netProfit = p.monthlyNetProfit;
+                  final displayNet = netProfit < 0 ? 0.0 : netProfit;
                   final currency = CurrencyScope.of(context).currency;
                   return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Card(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: GlassCard(
+                      onTap: () => _openDetail(p),
+                      // Stronger blue tint for better contrast (matches Home)
+                      gradient: const LinearGradient(
+                        colors: [Color(0x664682B4), Color(0x334682B4)],
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
                       ),
-                      elevation: 2,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () => _openDetail(p),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-                          child: Row(
-                            children: [
-                              CircleAvatar(
-                                radius: 26,
-                                backgroundColor: Theme.of(
-                                  context,
-                                ).colorScheme.primary.withOpacity(0.12),
-                                child: Text(
-                                  (p.title.isNotEmpty
-                                      ? p.title[0].toUpperCase()
-                                      : '?'),
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.primary,
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 26,
+                            backgroundColor: Colors.blue.shade600,
+                            child: Text(
+                              (p.title.isNotEmpty
+                                  ? p.title[0].toUpperCase()
+                                  : '?'),
+                              style: TextStyle(
+                                fontSize: 18,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  p.title,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                const SizedBox(height: 6),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
                                   children: [
-                                    Text(
-                                      p.title,
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
+                                    Chip(
+                                      label: Text(
+                                        'Net: ${formatCurrency(displayNet, currency)}/mo',
                                       ),
+                                      visualDensity: VisualDensity.compact,
                                     ),
-                                    const SizedBox(height: 6),
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 4,
-                                      children: [
-                                        Chip(
-                                          label: Text(
-                                            '${formatCurrency(netProfit, currency)}/mo',
-                                          ),
-                                          visualDensity: VisualDensity.compact,
-                                        ),
-                                        Chip(
-                                          label: Text(
-                                            'Revenue: ${formatCurrency(p.monthlyRevenue, currency)}',
-                                          ),
-                                          visualDensity: VisualDensity.compact,
-                                        ),
-                                        Chip(
-                                          label: Text(
-                                            'OpEx: ${formatCurrency(p.monthlyOperatingExpenses, currency)}',
-                                          ),
-                                          visualDensity: VisualDensity.compact,
-                                        ),
-                                        Text(
-                                          _fmtDate(p.createdAt),
-                                          style: const TextStyle(
-                                            color: Colors.black54,
-                                            fontSize: 13,
-                                          ),
-                                        ),
-                                      ],
+                                    if (netProfit < 0)
+                                      Chip(
+                                        label: const Text('Needs adjustment'),
+                                        visualDensity: VisualDensity.compact,
+                                      ),
+                                    Chip(
+                                      label: Text(
+                                        'Revenue: ${formatCurrency(p.monthlyRevenue, currency)}',
+                                      ),
+                                      visualDensity: VisualDensity.compact,
                                     ),
-                                    const SizedBox(height: 8),
-                                    LinearProgressIndicator(
-                                      value: progress,
-                                      minHeight: 6,
+                                    Chip(
+                                      label: Text(
+                                        'OpEx: ${formatCurrency(p.monthlyOperatingExpenses, currency)}',
+                                      ),
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                    Text(
+                                      _fmtDate(p.createdAt),
+                                      style: TextStyle(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface
+                                            .withOpacity(0.6),
+                                        fontSize: 13,
+                                      ),
                                     ),
                                   ],
                                 ),
-                              ),
-                              const SizedBox(width: 12),
-                              const Icon(
-                                Icons.chevron_right,
-                                color: Colors.black26,
-                              ),
-                            ],
+                                const SizedBox(height: 8),
+                                LinearProgressIndicator(
+                                  value: progress,
+                                  minHeight: 6,
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 12),
+                          Icon(
+                            Icons.chevron_right,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withOpacity(0.3),
+                          ),
+                        ],
                       ),
                     ),
                   );
